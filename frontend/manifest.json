@@ -1,0 +1,1 @@
+{"name": "Verdaflow Workers", "short_name": "Verdaflow", "description": "Sanitation Crew Management PWA", "start_url": "/", "display": "standalone", "background_color": "#FFFFFF", "theme_color": "#FFFFFF", "orientation": "portrait", "categories": ["utilities", "productivity"], "lang": "en", "dir": "ltr", "scope": "/", "prefer_related_applications": false}

@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#FFFFFF">
+    <meta name="description" content="Verdaflow Workers - Sanitation Crew Management">
+    <title>Verdaflow Workers</title>
+    <link rel="manifest" href="/manifest.json">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="/db.js"></script>
+    <style>
+        :root {
+            --primary: #16A34A;
+            --primary-dark: #15803D;
+            --secondary: #F59E0B;
+            --danger: #DC2626;
+            --background: #FFFFFF;
+            --surface: #F8FAFC;
+            --border: #E2E8F0;
+            --text-primary: #0F172A;
+            --text-secondary: #64748B;
+            --text-muted: #94A3B8;
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+            --radius: 12px;
+            --radius-sm: 8px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--background);
+            color: var(--text-primary);
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            max-width: 480px;
+            margin: 0 auto;
+            background: var(--background);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .header {
+            background: var(--background);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 20px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+
+        .header-subtitle {
+            font-size: 14px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .content {
+            flex: 1;
+            padding: 16px 20px 80px;
+            overflow-y: auto;
+        }
+
+        .map-container {
+            background: var(--surface);
+            border-radius: var(--radius);
+            overflow: hidden;
+            margin-bottom: 20px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+        }
+
+        #map {
+            height: 240px;
+            width: 100%;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: var(--surface);
+            padding: 16px;
+            border-radius: var(--radius);
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 4px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .bin-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .bin-card {
+            background: var(--background);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .bin-card:hover {
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
+        }
+
+        .bin-card.skip-recommended {
+            opacity: 0.7;
+            background: var(--surface);
+        }
+
+        .bin-card.skip-recommended::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--secondary);
+        }
+
+        .bin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .bin-id {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .bin-badge {
+            padding: 4px 8px;
+            border-radius: var(--radius-sm);
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-success {
+            background: #DCFCE7;
+            color: var(--primary);
+        }
+
+        .badge-warning {
+            background: #FEF3C7;
+            color: var(--secondary);
+        }
+
+        .badge-danger {
+            background: #FEE2E2;
+            color: var(--danger);
+        }
+
+        .badge-skip {
+            background: #FEF3C7;
+            color: var(--secondary);
+        }
+
+        .bin-address {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+        }
+
+        .bin-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .fill-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .fill-bar {
+            width: 80px;
+            height: 6px;
+            background: var(--border);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .fill-level {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        .fill-low {
+            background: var(--primary);
+        }
+
+        .fill-medium {
+            background: var(--secondary);
+        }
+
+        .fill-high {
+            background: var(--danger);
+        }
+
+        .fill-text {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 44px;
+            text-decoration: none;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .btn-secondary {
+            background: var(--surface);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--border);
+        }
+
+        .btn-full {
+            width: 100%;
+        }
+
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 480px;
+            background: var(--background);
+            border-top: 1px solid var(--border);
+            padding: 8px 0;
+            z-index: 1000;
+            display: flex;
+            justify-content: space-around;
+        }
+
+        .nav-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border-radius: var(--radius-sm);
+            margin: 0 8px;
+        }
+
+        .nav-item:hover {
+            background: var(--surface);
+        }
+
+        .nav-item.active {
+            color: var(--primary);
+        }
+
+        .nav-icon {
+            width: 24px;
+            height: 24px;
+            margin-bottom: 4px;
+        }
+
+        .nav-label {
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .nav-item.active .nav-label {
+            color: var(--primary);
+        }
+
+        .view {
+            display: block;
+        }
+
+        .view.hidden {
+            display: none;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .form-section {
+            background: var(--surface);
+            border-radius: var(--radius);
+            padding: 20px;
+            margin-bottom: 16px;
+            border: 1px solid var(--border);
+        }
+
+        .form-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--text-primary);
+        }
+
+        .slider-container {
+            margin: 20px 0;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .slider-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .slider {
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: var(--border);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            border: 3px solid white;
+            box-shadow: var(--shadow-md);
+        }
+
+        .quick-tap {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin: 16px 0;
+        }
+
+        .quick-tap-btn {
+            padding: 16px 8px;
+            border: 2px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--background);
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        .quick-tap-btn:hover {
+            background: var(--surface);
+            border-color: var(--primary);
+            transform: translateY(-1px);
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            padding: 20px;
+        }
+
+        .modal {
+            background: var(--background);
+            border-radius: var(--radius);
+            padding: 24px;
+            max-width: 400px;
+            width: 100%;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .modal-title {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+
+        .points-animation {
+            color: var(--primary);
+            font-weight: 700;
+            font-size: 32px;
+            text-align: center;
+            margin: 20px 0;
+            animation: bounce 0.6s ease-out;
+        }
+
+        @keyframes bounce {
+
+            0%,
+            20%,
+            50%,
+            80%,
+            100% {
+                transform: translateY(0);
+            }
+
+            40% {
+                transform: translateY(-10px);
+            }
+
+            60% {
+                transform: translateY(-5px);
+            }
+        }
+
+        .accuracy-score {
+            font-size: 48px;
+            font-weight: 700;
+            color: var(--primary);
+            text-align: center;
+            margin: 16px 0;
+        }
+
+        .accuracy-text {
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        @media (max-width: 480px) {
+            .app-container {
+                max-width: 100%;
+                box-shadow: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Route View -->
+        <div id="route-view" class="view">
+            <header class="header">
+                <h1 class="header-title">Today's Route</h1>
+                <p class="header-subtitle">3 bins to visit • 4.2 km optimized</p>
+            </header>
+
+            <div class="content">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value">3</div>
+                        <div class="stat-label">To Visit</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">3</div>
+                        <div class="stat-label">Can Skip</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">85%</div>
+                        <div class="stat-label">Priority Avg</div>
+                    </div>
+                </div>
+
+                <div class="map-container">
+                    <div id="map"></div>
+                </div>
+
+                <div class="bin-list" id="bins-list">
+                    <!-- Bins will be populated here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Scanner View -->
+        <div id="scanner-view" class="view hidden">
+            <header class="header">
+                <h1 class="header-title">Report Collection</h1>
+                <p class="header-subtitle">Quick 1-second reporting</p>
+            </header>
+
+            <div class="content">
+                <div class="form-section" id="selected-bin-info">
+                    <h2 class="form-title">Select a Bin</h2>
+                    <p style="color: var(--text-secondary);">Tap on a bin from the route to start reporting</p>
+                </div>
+
+                <div class="form-section hidden" id="report-form">
+                    <h2 class="form-title">Fill Level</h2>
+
+                    <div class="slider-container">
+                        <div class="slider-label">
+                            <span>Current Fill</span>
+                            <span class="slider-value" id="fill-value">50%</span>
+                        </div>
+                        <input type="range" id="fill-slider" class="slider" min="0" max="100" value="50">
+                    </div>
+
+                    <div class="quick-tap">
+                        <button class="quick-tap-btn" onclick="setFillLevel(0)">🗑️ Empty</button>
+                        <button class="quick-tap-btn" onclick="setFillLevel(50)">⚖️ Half</button>
+                        <button class="quick-tap-btn" onclick="setFillLevel(100)">🗄️ Full</button>
+                    </div>
+
+                    <button class="btn btn-secondary btn-full" onclick="capturePhoto()" style="margin-bottom: 12px;">
+                        📷 Add Photo (Optional)
+                    </button>
+                    <div id="photo-preview" class="hidden" style="margin: 12px 0;">
+                        <img id="captured-photo" style="width: 100%; border-radius: var(--radius);"
+                            alt="Captured photo">
+                    </div>
+
+                    <button class="btn btn-primary btn-full" onclick="submitReport()">
+                        ✅ Submit Report
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Profile View -->
+        <div id="profile-view" class="view hidden">
+            <header class="header">
+                <h1 class="header-title">Profile</h1>
+                <p class="header-subtitle">Crew Member</p>
+            </header>
+
+            <div class="content">
+                <div class="form-section">
+                    <h2 class="form-title">John Doe</h2>
+                    <p style="color: var(--text-secondary); margin-bottom: 16px;">ID: CREW-001</p>
+
+                    <div style="display: flex; gap: 12px;">
+                        <div
+                            style="flex: 1; text-align: center; padding: 16px; background: var(--background); border-radius: var(--radius-sm);">
+                            <div style="font-size: 24px; font-weight: 700; color: var(--primary);">8</div>
+                            <div style="font-size: 12px; color: var(--text-secondary);">Today</div>
+                        </div>
+                        <div
+                            style="flex: 1; text-align: center; padding: 16px; background: var(--background); border-radius: var(--radius-sm);">
+                            <div style="font-size: 24px; font-weight: 700; color: var(--primary);">94%</div>
+                            <div style="font-size: 12px; color: var(--text-secondary);">Accuracy</div>
+                        </div>
+                        <div
+                            style="flex: 1; text-align: center; padding: 16px; background: var(--background); border-radius: var(--radius-sm);">
+                            <div style="font-size: 24px; font-weight: 700; color: var(--primary);">1.2k</div>
+                            <div style="font-size: 12px; color: var(--text-secondary);">Points</div>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn btn-secondary btn-full" onclick="logout()">
+                    🚪 Logout
+                </button>
+            </div>
+        </div>
+
+        <!-- Bottom Navigation -->
+        <nav class="bottom-nav">
+            <div class="nav-item active" onclick="switchView('route')">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path
+                        d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
+                </svg>
+                <span class="nav-label">Route</span>
+            </div>
+            <div class="nav-item" onclick="switchView('scanner')">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path
+                        d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z" />
+                </svg>
+                <span class="nav-label">Report</span>
+            </div>
+            <div class="nav-item" onclick="switchView('profile')">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path
+                        d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+                </svg>
+                <span class="nav-label">Profile</span>
+            </div>
+        </nav>
+    </div>
+
+    <!-- Result Overlay -->
+    <div id="result-overlay" class="overlay hidden">
+        <div class="modal">
+            <h2 class="modal-title">🎉 Report Submitted!</h2>
+            <div id="result-content"></div>
+            <button class="btn btn-primary btn-full" onclick="closeResult()" style="margin-top: 20px;">
+                Continue
+            </button>
+        </div>
+    </div>
+
+    <script src="/app.js" type="module"></script>
+</body>
+
+</html>
